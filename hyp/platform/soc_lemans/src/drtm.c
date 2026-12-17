@@ -45,6 +45,8 @@
 #define DRTM_DLME_LOCALITY  2U
 
 #define FFA_ERROR		    0x84000060U
+#define FFA_VERSION		    0x84000063U
+#define FFA_VERSION_1_2		    0x10002U
 #define FFA_MSG_SEND_DIRECT_REQ_64  0xC400006FU
 #define FFA_MSG_SEND_DIRECT_RESP_64 0xC4000070U
 #define FFA_RET_DENIED		    (-6)
@@ -308,14 +310,30 @@ drtm_measure_range(const char *name, paddr_t base, size_t size)
 		if (!partition_phys_valid(base, size)) {
 			panic("DRTM: HLOS boot object outside RAM");
 		}
+		// The caller holds physical access: access_disable() is not
+		// nested and would cut off the caller's DT reads
 		const uint8_t *va = partition_phys_map(base, size);
-		partition_phys_access_enable(va);
 		sha256(digest, va, size);
-		partition_phys_access_disable(va);
 		partition_phys_unmap(va, base, size);
 	}
 
 	return drtm_record(name, digest);
+}
+
+// The TF-A SPMD fixes the normal world's FF-A version at its first FF-A call
+// other than FFA_VERSION, for an SPMC older than v1.3 as OP-TEE is. Negotiate
+// v1.2, which the HLOS asks for too, before the first event, as Xen's FF-A
+// mediator does, or the SPMD stays at version 0 and passes the HLOS only
+// x0-x7 of its v1.2 calls.
+static void
+drtm_ffa_version(void)
+{
+	uint64_t args[SMCCC_1_2_ARGS] = { [0] = FFA_VERSION_1_2 };
+	uint64_t rets[SMCCC_1_2_RETS];
+
+	smccc_1_2_call(smccc_function_id_cast(FFA_VERSION), &args, &rets,
+		       false);
+	LOG(ERROR, WARN, "DRTM: FF-A version {:#x}", rets[0] & 0xffffffffU);
 }
 
 void
@@ -351,6 +369,8 @@ soc_lemans_drtm_measure_hlos(void)
 	     (initrd_end < initrd_start))) {
 		panic("DRTM: bad /chosen/linux,initrd-end");
 	}
+
+	drtm_ffa_version();
 
 	// Always three events, so a verifier replays a fixed sequence
 	ret = drtm_measure_range("kernel", HLOS_ENTRY_POINT, kernel_size);
