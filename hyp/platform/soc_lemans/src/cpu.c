@@ -5,9 +5,12 @@
 #include <assert.h>
 #include <hyptypes.h>
 
+#include <hypregisters.h>
+
 #include <compiler.h>
 #include <cpulocal.h>
 #include <idle.h>
+#include <log.h>
 #include <panic.h>
 #include <partition.h>
 #include <platform_cpu.h>
@@ -16,6 +19,7 @@
 #include <psci.h>
 #include <qcbor.h>
 #include <thread.h>
+#include <trace.h>
 #include <util.h>
 
 #include "event_handlers.h"
@@ -32,6 +36,9 @@ CPULOCAL_DECLARE_STATIC(bool, cpu_started);
 void
 soc_lemans_handle_boot_cpu_cold_init(cpu_index_t cpu)
 {
+	MIDR_EL1_t midr = register_MIDR_EL1_read();
+
+	LOG(ERROR, WARN, "CPU {:d}: MIDR {:#x}", cpu, MIDR_EL1_raw(midr));
 	CPULOCAL_BY_INDEX(cpu_started, cpu) = true;
 }
 
