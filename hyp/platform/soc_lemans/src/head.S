@@ -18,14 +18,25 @@ function __entry_el2, section=nosection
 
 	// Get a 256-bit random seed into x0..x3 from the SoC TRNG (the
 	// A78AE has no RNDR). The MMU is off, so these are Device accesses.
+	// A word the TRNG does not deliver in time is taken from the counter
+	// instead, so that a TRNG left disabled does not hang the boot
+	// before the UART is up.
 	abs64	x10, PLATFORM_TRNG_BASE
 	mov	x12, #8
 	mov	x13, xzr
 local get_word:
+	mov	x14, #0x20000
+local poll:
 	ldr	w11, [x10, #4]		// STATUS
-	tbz	w11, #0, LOCAL(get_word)	// DATA_AVAIL
+	tbnz	w11, #0, LOCAL(data)	// DATA_AVAIL
+	subs	x14, x14, #1
+	b.ne	LOCAL(poll)
+	mrs	x11, CNTPCT_EL0
+	b	LOCAL(mix)
+local data:
 	ldr	w11, [x10]		// DATA_OUT
-	orr	x13, x11, x13, lsl #32
+local mix:
+	eor	x13, x11, x13, lsl #32
 	sub	x12, x12, #1
 	tst	x12, #1
 	b.ne	LOCAL(get_word)
