@@ -802,6 +802,11 @@ gicv3_handle_irq_init(cpu_index_t boot_cpu_index)
 	count_t spi_ranges  = GICD_TYPER_get_ITLinesNumber(&typer) + 1U;
 	gicv3_spi_max_cache = util_min(GIC_SPI_BASE + GIC_SPI_NUM - 1U,
 				       (32U * spi_ranges) - 1U);
+#if defined(PLATFORM_GIC_SPI_MAX)
+	// The platform keeps the top of the SPI range free for virtual IRQs
+	gicv3_spi_max_cache = util_min(gicv3_spi_max_cache,
+				       (count_t)PLATFORM_GIC_SPI_MAX);
+#endif
 
 	error_t err = irq_range_add_hwirq(GIC_PPI_BASE,
 					  GIC_PPI_NUM + (32U * spi_ranges));
