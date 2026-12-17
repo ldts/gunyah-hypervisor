@@ -141,6 +141,10 @@ soc_lemans_handle_rootvm_init(partition_t *root_partition, cspace_t *root_cspace
 	QCBOREncode_AddUInt64ToMap(qcbor_enc_ctxt, "watchdog_supported", false);
 #endif
 
+	// The HLOS owns the devices, so it handles the SErrors they raise:
+	// without a RAS handler VM the hypervisor aborts on any SError.
+	QCBOREncode_AddUInt64ToMap(qcbor_enc_ctxt, "hlos_handles_ras", true);
+
 	// Create a device memextent to cover the full HW physical address
 	// space reserved for devices, so that the resource manager can derive
 	// device memextents.
