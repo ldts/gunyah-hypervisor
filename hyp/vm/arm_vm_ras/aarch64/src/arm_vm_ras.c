@@ -191,6 +191,16 @@ arm_vm_ras_serror_inject(ESR_EL2_ISS_SERROR_t iss) REQUIRE_PREEMPT_DISABLED
 	TRACE_AND_LOG(INFO, WARN, "SError received on CPU {:d}, ISS {:#x}", cpu,
 		      ESR_EL2_ISS_SERROR_raw(iss));
 
+	thread_t *self = thread_get_self();
+	if (vcpu_is_vcpu(self)) {
+		TRACE_AND_LOG(
+			INFO, WARN, "SError: in VM {:d}, PC {:#x}",
+			self->addrspace->vmid,
+			ELR_EL2_get_ReturnAddress(&self->vcpu_regs_gpr.pc));
+	} else {
+		TRACE_AND_LOG(INFO, WARN, "SError: in the hypervisor");
+	}
+
 	// We will inject the SErrors to the VM that is configured to handle the
 	// RAS errors.
 	thread_t *thread = atomic_load_consume(
