@@ -14,6 +14,14 @@ subscribe boot_cold_init
 	priority 1
 	require_preempt_disabled
 
+#if !defined(UNIT_TESTS)
+subscribe vcpu_trap_smc64
+	handler soc_lemans_handle_vcpu_trap_smc64_passthrough(iss)
+	// Run before the main SMC handler
+	priority 5
+	exclude_preempt_disabled
+#endif
+
 subscribe boot_cpu_cold_init
 
 #if !defined(UNIT_TESTS)
